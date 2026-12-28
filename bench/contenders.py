@@ -201,8 +201,18 @@ class KerasMLP:
                   loss=keras.losses.SparseCategoricalCrossentropy(from_logits=True))
         self._m = m
 
-    def fit(self, X, y):
-        h = self._m.fit(X, y, epochs=EPOCHS, batch_size=BATCH_SIZE,
+    def warm_up(self, X, y):
+        """Trace and compile this model's train function, then put the weights and
+        the optimizer back where they were."""
+        opt = self._m.optimizer
+        opt.build(self._m.trainable_variables)
+        held = [(v, np.array(v)) for v in self._m.weights + opt.variables]
+        self.fit(X, y, epochs=1)
+        for v, value in held:
+            v.assign(value)
+
+    def fit(self, X, y, epochs=EPOCHS):
+        h = self._m.fit(X, y, epochs=epochs, batch_size=BATCH_SIZE,
                         shuffle=True, verbose=0)
         self.final_loss_ = float(h.history["loss"][-1])
         return self

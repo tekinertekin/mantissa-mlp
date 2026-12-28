@@ -11,7 +11,7 @@ layer-for-layer in each framework, identical hyperparameters (sklearn
 pinned to solver="sgd", constant learning rate, momentum 0, matching
 hidden_layer_sizes/batch/lr/epochs), CPU only.
 
-Metrics per (dataset, contender): fit wall-time (median of interleaved
+Metrics per (dataset, contender): fit wall-time (median of the
 repeats), test accuracy, AMS for higgsml (the physics metric — weighted,
 tasks.ams), and peak RSS in a fresh subprocess with import cost included.
 
@@ -24,7 +24,7 @@ SEED = 0
 EPOCHS = 5
 BATCH_SIZE = 32
 LR = 0.01
-REPEATS = 5             # interleaved A/B/C/A/B/C..., median reported
+REPEATS = 5             # every contender once per round, median reported
 
 # dataset -> (n_train, n_test) for mantissa_mlp.datasets.subset
 SUBSETS = {

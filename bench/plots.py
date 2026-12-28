@@ -140,8 +140,8 @@ def plot_fit_time(speed):
     fig, ax = plt.subplots(figsize=(11.0, 4.6), dpi=150)
     _grouped_bars(ax, contenders, datasets, values, log=True, fmt="{:.3f}")
     ax.set_ylabel("median fit time — s (log scale)")
-    ax.set_title(f"Training time per dataset — median of {r} interleaved "
-                 f"fits, {e} epochs", color=INK, fontsize=13,
+    ax.set_title(f"Training time per dataset — median of {r} "
+                 f"fits in random order, {e} epochs", color=INK, fontsize=13,
                  fontweight="bold", pad=32, loc="left")
     ax.text(0, 1.05, _short_env(speed["env"]), transform=ax.transAxes,
             fontsize=8, color=INK2, va="bottom")

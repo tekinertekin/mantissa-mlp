@@ -14,13 +14,15 @@ Protocol (fixed in bench/protocol.py; do not tune per contender):
     statistics only (missing=-999.0 for higgsml).
   - Training: EPOCHS epochs, batch BATCH_SIZE, plain SGD lr=LR, softmax
     cross-entropy, seed SEED, CPU only. A fresh model per repeat.
-  - Repeats: REPEATS, INTERLEAVED round-robin (A,B,C,D,E x R) so thermal and
-    background drift hit every contender equally; medians reported, raw
+  - Repeats: REPEATS rounds, every contender once per round in a new random
+    order (seeded), so that neither drift nor always running after the same
+    neighbour favours anyone; medians reported, raw
     samples kept. time.perf_counter(); fit() wall time only (data prepped and
-    framework imported beforehand). One untimed WARMUP_N-sample fit per
+    framework imported beforehand). One untimed fit on a few samples per
     contender first — first-call runtime setup (TF graph machinery, torch
     dispatch caches, our dylib load) is a one-time JIT-like cost, excluded the
-    same way imports are.
+    same way imports are. Keras additionally compiles per model object, so
+    each of its models is warmed up and reset before the clock starts.
   - Metrics on the held-out test subset with the model the benchmark actually
     trained (re-seeded per repeat; the last is scored):
       test_acc  mean class accuracy
@@ -29,9 +31,9 @@ Protocol (fixed in bench/protocol.py; do not tune per contender):
                 below), with the challenge's renormalized event weights; the
                 select-everything AMS is recorded as the baseline it beats.
   - Batch predict over the test subset: median of PREDICT_CALLS calls,
-    interleaved.
+    random order.
   - PEAK RSS: one (contender, dataset) per fresh subprocess; the child imports
-    its own framework, loads the cached subset, fits once, reports
+    its own framework, loads the cached subset, fits and predicts once, reports
     resource.getrusage(RUSAGE_SELF).ru_maxrss (BYTES on macOS, KiB on Linux —
     normalized). Import cost deliberately included: users pay it. The subset
     is loaded from a small cached .npz rather than re-parsed from the full
@@ -78,6 +80,7 @@ import sys
 import time
 import warnings
 from datetime import datetime, timezone
+from importlib import metadata
 from pathlib import Path
 from statistics import median
 
@@ -101,7 +104,6 @@ SUBSET_CACHE = REPO_ROOT / "bench" / "results" / "_subsets"
 
 # Harness constants (not protocol: they do not touch training or the metrics).
 PREDICT_CALLS = 20      # batch-predict timing repeats
-WARMUP_N = 64           # samples for the one untimed warm-up fit
 AMS_SELECT_FRAC = 0.15  # top fraction of test events selected as signal
 
 DATASETS = tuple(SUBSETS)   # protocol order: higgsml first (the centerpiece)
@@ -239,28 +241,36 @@ def _time_dataset(dataset, data, reg):
     for name, _factory, px, py in reg:
         native[name] = (px(data["Xtr"]), py(data["ytr"]), px(data["Xte"]))
 
-    # One untimed warm-up fit per contender (WARMUP_N samples) — see WARMUP_N.
+    # One untimed fit per contender on a few samples: two full batches and the
+    # odd-sized one a real epoch ends with.
+    warm = 2 * BATCH_SIZE + data["n_train"] % BATCH_SIZE
     for name, factory, _px, _py in reg:
         Xn, yn, _ = native[name]
-        factory(dataset, d, classes).fit(Xn[:WARMUP_N], yn[:WARMUP_N])
+        est = factory(dataset, d, classes)
+        getattr(est, "warm_up", est.fit)(Xn[:warm], yn[:warm])
 
-    # FIT: outer loop repeats, inner loop contenders -> true round-robin.
-    # Fresh estimator per repeat (fresh weights); construction is untimed.
+    # FIT: a fresh estimator per repeat (fresh weights); construction and
+    # warm_up() are untimed.
+    order = np.random.default_rng(SEED)
     fit_samples = {name: [] for name, *_ in reg}
     fitted = {}
     for _ in range(REPEATS):
-        for name, factory, _px, _py in reg:
+        for i in order.permutation(len(reg)):
+            name, factory, _px, _py = reg[i]
             Xn, yn, _ = native[name]
             est = factory(dataset, d, classes)
+            if hasattr(est, "warm_up"):
+                est.warm_up(Xn[:warm], yn[:warm])
             t0 = time.perf_counter()
             est.fit(Xn, yn)
             fit_samples[name].append(time.perf_counter() - t0)
             fitted[name] = est
 
-    # PREDICT: batch predict over the test subset, round-robin.
+    # PREDICT: batch predict over the test subset.
     pred_samples = {name: [] for name, *_ in reg}
     for _ in range(PREDICT_CALLS):
-        for name, *_rest in reg:
+        for i in order.permutation(len(reg)):
+            name = reg[i][0]
             Xtn = native[name][2]
             t0 = time.perf_counter()
             fitted[name].predict(Xtn)
@@ -297,7 +307,7 @@ def _rss_mb() -> float:
 
 def _run_worker(contender: str, dataset: str) -> int:
     """Fresh subprocess: import the contender's framework, load the cached
-    subset, fit once under the full protocol, print peak RSS in MB. Import
+    subset, fit and predict once under the full protocol, print peak RSS in MB. Import
     cost is included on purpose — it is what a user pays."""
     spec = {name: (factory, px, py)
             for name, factory, px, py in contenders()}.get(contender)
@@ -307,7 +317,7 @@ def _run_worker(contender: str, dataset: str) -> int:
     factory, prep_X, prep_y = spec
     data = _load_cached(dataset)
     factory(dataset, data["d"], data["classes"]).fit(
-        prep_X(data["Xtr"]), prep_y(data["ytr"]))
+        prep_X(data["Xtr"]), prep_y(data["ytr"])).predict(prep_X(data["Xte"]))
     print(f"{_rss_mb():.4f}")
     return 0
 
@@ -353,10 +363,9 @@ def _env_block() -> dict:
                                            f"default({os.cpu_count()})"),
         "date": datetime.now(timezone.utc).strftime("%Y-%m-%d"),
     }
-    try:
-        from mantissa_nn import MANTISSA_MIN_VERSION
-        env["mantissa"] = f">={MANTISSA_MIN_VERSION} (f32 dense primitives)"
-    except Exception:
+    try:                       # the build that produced the numbers
+        env["mantissa"] = f"{metadata.version('mantissa-core')} (f32 dense primitives)"
+    except metadata.PackageNotFoundError:
         env["mantissa"] = "unknown"
     import torch
     env["torch"] = torch.__version__
@@ -398,7 +407,7 @@ def main() -> int:
     t_start = time.perf_counter()
     try:
         for dataset in DATASETS:
-            print(f"\n[{dataset}] timing (R={REPEATS}, interleaved) ...",
+            print(f"\n[{dataset}] timing (R={REPEATS}) ...",
                   flush=True)
             f, p, acc, fl, am = _time_dataset(dataset, prepared[dataset], reg)
             fit_s[dataset], predict_ms[dataset] = f, p
@@ -433,7 +442,7 @@ def main() -> int:
                                  for ds in DATASETS},
                      "epochs": EPOCHS, "batch_size": BATCH_SIZE, "lr": LR,
                      "seed": SEED, "repeats": REPEATS,
-                     "predict_calls": PREDICT_CALLS, "warmup_n": WARMUP_N,
+                     "predict_calls": PREDICT_CALLS,
                      "ams_select_frac": AMS_SELECT_FRAC},
         "params": params,
         "fit_s": fit_s,
