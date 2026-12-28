@@ -206,11 +206,13 @@ def _load_higgsml(path: Path):
                 cols["KaggleSet"]: lambda s: float("tbvu".index(s))}
         # float32 rows halve the parse footprint; only the weights, whose
         # per-class SUMS drive the AMS renormalization, go back to float64.
-        raw = np.loadtxt(f, delimiter=",", converters=conv, dtype=np.float32)
-    X = np.ascontiguousarray(raw[:, [cols[c] for c in feat]])
-    y = raw[:, cols["Label"]].astype(np.int32)
-    w = raw[:, cols["Weight"]].astype(np.float64)
-    kset = raw[:, cols["KaggleSet"]].astype(np.int32)
+        raw = np.loadtxt(f, delimiter=",", converters=conv, dtype=np.float32,
+                         usecols=[cols[c] for c in
+                                  feat + ["Label", "Weight", "KaggleSet"]])
+    X = raw[:, :30]                                 # a view: the masks below copy
+    y = raw[:, 30].astype(np.int32)
+    w = raw[:, 31].astype(np.float64)
+    kset = raw[:, 32].astype(np.int32)
 
     s_tot, b_tot = w[y == 1].sum(), w[y == 0].sum()   # full-set totals
     out = []
@@ -295,7 +297,8 @@ def _load_mnist_flat():
         if X.ndim != 3 or X.shape[1:] != (28, 28):
             raise ValueError(f"{images_path}: expected (n, 28, 28) images, "
                              f"got {X.shape}")
-        Xf = np.ascontiguousarray(X.reshape(len(X), -1).astype(np.float32) / 255.0)
+        Xf = np.ascontiguousarray(X.reshape(len(X), -1), dtype=np.float32)
+        Xf /= 255.0
         return Xf, y.astype(np.int32)
 
     Xtr, ytr = pair(paths[0], paths[1])
@@ -310,7 +313,7 @@ def _load_covertype(path: Path):
     if raw.ndim != 2 or raw.shape[1] != 55:
         raise ValueError(f"{path}: expected 55 columns (54 features + cover "
                          f"type), got shape {raw.shape}")
-    X = np.ascontiguousarray(raw[:, :54])
+    X = raw[:, :54]                                 # a view: the split copies
     y = raw[:, 54].astype(np.int32) - 1
     return _stratified_split(X, y)
 
