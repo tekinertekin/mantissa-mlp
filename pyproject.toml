@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "mantissa-mlp"
-version = "0.1.2"
+version = "0.2.0"
 description = "Multilayer perceptrons for tabular data on the mantissa C engine, built on mantissa-nn"
 readme = "README.md"
 requires-python = ">=3.9"
@@ -13,10 +13,10 @@ authors = [{ name = "Tekin Ertekin" }]
 dependencies = [
     "numpy>=1.20",
     # Dense layers and both backends come from mantissa-nn (which pulls the
-    # engine mantissa-core >= 0.2.1). For the dev layout, `pip install -e
+    # engine mantissa-core). For the dev layout, `pip install -e
     # ../mantissa-nn` first — the editable install satisfies this requirement
     # and finds a sibling mantissa/ checkout automatically.
-    "mantissa-nn>=0.1.0",
+    "mantissa-nn>=0.2.0",
 ]
 
 [project.optional-dependencies]

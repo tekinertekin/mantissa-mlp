@@ -6,6 +6,24 @@ deliberately not done.
 
 ---
 
+## v0.2.0 — unreleased
+
+- Layers share their scratch memory and `predict` works in blocks: `higgs_mlp`
+  on 50000 rows adds 8 MiB instead of 16. Same bits out, same speed.
+- `standardize` centers in float64. A column of timestamps used to come out as
+  zeros. `missing=nan` works; any other nan raises, as it does in `fit` and
+  `predict`.
+- `fit(..., momentum=0.9)`, off by default.
+- Benchmark: TensorFlow is timed without compiling its graph (about 60 ms per
+  fit in our favor until now), contenders run in random order, the memory
+  figure includes a prediction.
+- Needs mantissa-nn 0.2.0.
+
+## v0.1.2 — 2026-07-19
+
+Depends on mantissa-nn instead of mantissa-cnn, and downloads its own copy of
+MNIST. No change in behavior.
+
 ## v0.1.1 — 2026-07-16
 
 The benchmark harness the frozen protocol was waiting for.
