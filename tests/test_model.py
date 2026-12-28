@@ -16,7 +16,7 @@ def _engine_ready() -> bool:
     try:
         eng.engine()
         return True
-    except Exception:
+    except (ImportError, OSError):       # absent; anything else is a real failure
         return False
 
 
@@ -178,3 +178,37 @@ def test_backend_parity_two_training_steps():
         assert np.allclose(la.b, lb.b, rtol=1e-4, atol=1e-5)
     assert np.allclose(a.predict_proba(X), b.predict_proba(X),
                        rtol=1e-4, atol=1e-5)
+
+
+def test_nan_is_refused():
+    X = np.random.default_rng(0).normal(size=(20, 3)).astype(np.float32)
+    y = np.arange(20) % 2
+    net = MLP(hidden=(4,), backend="numpy").fit(X, y, epochs=1)
+    X[7, 2] = np.nan
+    with pytest.raises(ValueError, match=r"\(7, 2\)"):
+        net.fit(X, y)
+    with pytest.raises(ValueError, match=r"\(7, 2\)"):
+        net.predict(X)
+
+
+def test_predict_memory_does_not_grow_with_the_number_of_sizes():
+    X = np.zeros((200, 3), dtype=np.float32)
+    net = MLP(hidden=(16, 8), classes=2, backend="numpy").build(3)
+    net.predict(X)
+    held = sum(l._infer.nbytes for l in net.layers)
+    for n in range(1, 200):
+        net.predict(X[:n])
+    assert sum(l._infer.nbytes for l in net.layers) == held
+
+
+@pytest.mark.skipif(not _engine_ready(), reason="mantissa engine not available")
+def test_backend_parity_of_a_wide_model():
+    """Wide enough for the engine to use threads."""
+    from mantissa_mlp import models
+    rng = np.random.default_rng(0)
+    X = rng.normal(size=(200, 30)).astype(np.float32)
+    y = rng.integers(0, 2, 200)
+    a, b = (models.higgs_mlp(backend=k).fit(X, y, epochs=2, momentum=0.9)
+            for k in ("mantissa", "numpy"))
+    assert np.allclose(a.history_["loss"], b.history_["loss"], rtol=1e-4)
+    assert np.allclose(a.predict_proba(X), b.predict_proba(X), atol=1e-4)

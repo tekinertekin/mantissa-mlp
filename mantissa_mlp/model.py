@@ -15,11 +15,9 @@ Training loop design (mantissa_cnn.Sequential's):
   logits, and the loss applies softmax itself (fused softmax-cross-entropy,
   numerically stable via max-subtraction). Binary problems are 2-class
   softmax — one loss path, no separate sigmoid head.
-- Memory: mini-batch input/label staging buffers are allocated once per fit
-  (one set for full batches, one for the epoch tail) and refilled with
-  ``np.take(..., out=...)``; Dense scratch is allocated once per batch shape
-  (see mantissa_nn.layers). Steady-state training does no per-batch
-  allocation.
+- Memory: one mini-batch of staging, refilled in place; the epoch's last,
+  shorter batch is a view of it. Dense scratch follows the rules in
+  :mod:`mantissa_nn.layers`. Steady-state training allocates nothing.
 
 Backends: the family's shared ones — ``backend="mantissa"`` (default) runs
 every Dense/loss/SGD primitive in the C engine (via a per-model Session when
@@ -36,7 +34,8 @@ import numpy as np
 
 from mantissa_nn import _numpy_backend
 from mantissa_nn._engine import engine
-from mantissa_nn.layers import Dense
+from mantissa_nn.batches import as_samples, check_finite, gather, infer
+from mantissa_nn.layers import Dense, forget_momentum, share_scratch
 
 __all__ = ["MLP"]
 
@@ -118,6 +117,7 @@ class MLP:
         shape = (int(n_features),)
         for layer in self.layers:
             shape = layer.build(shape, self._rng)
+        share_scratch(self.layers)
         self.n_features_ = int(n_features)
         self.n_classes_ = classes
         self._built = True
@@ -141,9 +141,10 @@ class MLP:
     # -- training -------------------------------------------------------------
 
     def fit(self, X, y, epochs: int = 10, batch_size: int = 32,
-            lr: float = 0.01, verbose: bool = False):
+            lr: float = 0.01, verbose: bool = False, momentum: float = 0.0):
         """Train with softmax cross-entropy on integer class ids (binary is
-        the 2-class case)."""
+        the 2-class case) and SGD, optionally with momentum (it starts from
+        rest in every fit)."""
         X = self._check_X(X)
         y = np.ascontiguousarray(y, dtype=np.int32).ravel()
         n = len(X)
@@ -167,16 +168,16 @@ class MLP:
         classes = self.n_classes_
         self.history_ = {"loss": [], "acc": []}
 
-        # Per-fit staging buffers, refilled in place every batch: one set for
-        # full batches, one for the epoch tail. No per-batch allocation.
+        # Staging, refilled in place every batch. The epoch's last batch may be
+        # shorter; it gets views of the same memory, made once so that the
+        # Session recognizes them.
         tail = n % bs
         Xb = np.empty((bs, self.n_features_), dtype=np.float32)
         yb = np.empty(bs, dtype=np.int32)
         dlog = np.empty((bs, classes), dtype=np.float32)
-        Xt = np.empty((tail, self.n_features_), dtype=np.float32) if tail else None
-        yt = np.empty(tail, dtype=np.int32) if tail else None
-        dlogt = np.empty((tail, classes), dtype=np.float32) if tail else None
+        Xt, yt, dlogt = Xb[:tail], yb[:tail], dlog[:tail]
 
+        forget_momentum(self.layers)
         for epoch in range(int(epochs)):
             order = self._rng.permutation(n)
             loss_sum = 0.0
@@ -185,8 +186,8 @@ class MLP:
                 idx = order[start:start + bs]
                 nb = len(idx)
                 bx, by, bd = (Xb, yb, dlog) if nb == bs else (Xt, yt, dlogt)
-                np.take(X, idx, axis=0, out=bx)
-                np.take(y, idx, out=by)
+                gather(X, idx, bx)
+                gather(y, idx, by)
 
                 out = bx
                 for layer in self.layers:
@@ -200,7 +201,7 @@ class MLP:
                 for i in range(len(self.layers) - 1, -1, -1):
                     grad = self.layers[i].backward(grad, backend, need_dx=i > 0)
                 for layer in self.layers:      # after ALL grads: dX of layer i
-                    layer.step(backend, lr)    # depends on its pre-step params
+                    layer.step(backend, lr, momentum)    # needs its old params
 
             self.history_["loss"].append(loss_sum / n)
             self.history_["acc"].append(correct / n)
@@ -208,24 +209,17 @@ class MLP:
                 print(f"epoch {epoch + 1}/{epochs}  "
                       f"loss {self.history_['loss'][-1]:.4f}  "
                       f"acc {self.history_['acc'][-1]:.4f}")
+        forget_momentum(self.layers)
         return self
 
     # -- inference --------------------------------------------------------------
 
-    def _logits(self, X, chunk: int = 1024):
-        # chunk=1024 rather than the image models' 256: a tabular row is tens
-        # of floats, not thousands, so bigger slices amortize the layer calls.
+    def _logits(self, X, chunk=None):
         if not self._built:
             raise RuntimeError("model has no parameters — call "
                                "build(n_features) or fit() first")
         X = self._check_X(X, expect=self.n_features_)
-        out = np.empty((len(X), self.n_classes_), dtype=np.float32)
-        for s in range(0, len(X), chunk):
-            h = X[s:s + chunk]                 # contiguous slice view, no copy
-            for layer in self.layers:
-                h = layer.forward(h, self._backend)
-            out[s:s + chunk] = h               # copy out: layer scratch is reused
-        return out
+        return infer(self.layers, X, (self.n_classes_,), self._backend, chunk)
 
     def predict_proba(self, X):
         """Softmax class probabilities, shape (n, classes)."""
@@ -246,10 +240,11 @@ class MLP:
     # -- internals ---------------------------------------------------------------
 
     def _check_X(self, X, expect=None):
-        X = np.ascontiguousarray(X, dtype=np.float32)
+        X = as_samples(X)
         if X.ndim != 2:
             raise ValueError(f"X must be tabular (n, d) float32, got ndim={X.ndim}")
         if expect is not None and X.shape[1] != expect:
             raise ValueError(f"X has {X.shape[1]} features, model was built "
                              f"for {expect}")
+        check_finite(X)
         return X
