@@ -71,41 +71,54 @@ def standardize(X_train, X_test=None, missing=None):
     Constant (or all-missing) train columns get sd 1.0, so they standardize
     to a constant instead of dividing by zero.
 
+    ``missing=np.nan`` works too. Any other nan or infinity is an error.
+
+    Values are centered in float64 before they become float32. The other way
+    round, a column of timestamps would lose what tells its rows apart: float32
+    steps by 128 seconds there.
+
     Returns float32 copies: ``X_train`` alone, or ``(X_train, X_test)``
     when a test set is passed (transformed with the *train* statistics).
     """
-    Xtr = np.array(X_train, dtype=np.float32)          # copy: edited in place
+    Xtr = np.asarray(X_train)
     if Xtr.ndim != 2:
         raise ValueError(f"X_train must be tabular (n, d), got ndim={Xtr.ndim}")
     Xte = None
     if X_test is not None:
-        Xte = np.array(X_test, dtype=np.float32)
+        Xte = np.asarray(X_test)
         if Xte.ndim != 2 or Xte.shape[1] != Xtr.shape[1]:
             raise ValueError(f"X_test must be (n, {Xtr.shape[1]}), "
                              f"got shape {Xte.shape}")
 
-    if missing is None:
-        mu = Xtr.mean(axis=0, dtype=np.float64)
-        sd = Xtr.std(axis=0, dtype=np.float64)
-    else:
-        defined = Xtr != np.float32(missing)
-        cnt = defined.sum(axis=0)
-        safe = np.maximum(cnt, 1)
-        mu = np.where(defined, Xtr, 0.0).sum(axis=0, dtype=np.float64) / safe
-        var = (np.where(defined, (Xtr - mu) ** 2, 0.0)
-               .sum(axis=0, dtype=np.float64) / safe)
-        sd = np.sqrt(var)
-    sd[sd == 0.0] = 1.0
-    mu32, sd32 = mu.astype(np.float32), sd.astype(np.float32)
+    def column(X, j, name):
+        """(values in float64, which of them are defined) for column j."""
+        col = X[:, j].astype(np.float64)
+        if missing is None:
+            defined = None
+        elif np.isnan(missing):
+            defined = ~np.isnan(col)
+        else:
+            defined = X[:, j] != X.dtype.type(missing)
+        if not np.isfinite(col if defined is None else col[defined]).all():
+            raise ValueError(f"{name} column {j} contains nan or infinity")
+        return col, defined
 
-    def apply(X):
-        if missing is not None:
-            undef = X == np.float32(missing)
-        X -= mu32
-        X /= sd32
-        if missing is not None:
-            X[undef] = 0.0                    # the post-standardization mean
-        return np.ascontiguousarray(X, dtype=np.float32)
+    def scaled(col, defined, mu, sd):
+        col -= mu
+        col /= sd
+        if defined is not None:
+            col[~defined] = 0.0               # the post-standardization mean
+        return col
 
-    Xtr = apply(Xtr)
-    return Xtr if Xte is None else (Xtr, apply(Xte))
+    out_tr = np.empty(Xtr.shape, dtype=np.float32)
+    out_te = None if Xte is None else np.empty(Xte.shape, dtype=np.float32)
+    for j in range(Xtr.shape[1]):             # one column in float64 at a time
+        col, defined = column(Xtr, j, "X_train")
+        known = col if defined is None else col[defined]
+        mu, sd = (known.mean(), known.std()) if known.size else (0.0, 1.0)
+        if sd <= 1e-12 * abs(mu):             # constant, up to rounding
+            sd = 1.0
+        out_tr[:, j] = scaled(col, defined, mu, sd)
+        if Xte is not None:
+            out_te[:, j] = scaled(*column(Xte, j, "X_test"), mu, sd)
+    return out_tr if Xte is None else (out_tr, out_te)

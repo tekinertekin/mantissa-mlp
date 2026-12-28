@@ -96,3 +96,30 @@ def test_standardize_returns_copies():
     out = tasks.standardize(Xtr)
     out[0, 0] = 99.0
     assert Xtr[0, 0] == 1.0
+
+
+def test_standardize_nan_as_missing():
+    X = np.array([[1.0, np.nan], [3.0, 4.0], [5.0, 6.0]])
+    S = tasks.standardize(X, missing=np.nan)
+    sentinel = tasks.standardize(np.where(np.isnan(X), -999.0, X), missing=-999.0)
+    assert np.array_equal(S, sentinel)
+    assert S[0, 1] == 0.0
+
+
+def test_standardize_reports_unexpected_nan():
+    X = np.array([[1.0, 2.0], [np.nan, 4.0]])
+    with pytest.raises(ValueError, match="X_train column 0"):
+        tasks.standardize(X)
+    with pytest.raises(ValueError, match="X_test column 0"):
+        tasks.standardize(np.ones((2, 2)), X)
+
+
+def test_standardize_centers_before_rounding():
+    # Timestamps 50 seconds apart are the same number in float32.
+    X = np.array([[1700000000.0], [1700000050.0]])
+    assert np.allclose(tasks.standardize(X), [[-1.0], [1.0]])
+
+
+def test_standardize_constant_column():
+    X = np.full((1000, 1), 0.1)
+    assert np.allclose(tasks.standardize(X), 0.0, atol=1e-6)
