@@ -2,14 +2,14 @@
 
 ![License](https://img.shields.io/badge/license-MIT-blue.svg)
 ![Python](https://img.shields.io/badge/python-3.9%2B-3776AB.svg)
-[![Base](https://img.shields.io/badge/base-mantissa--cnn-4B8BBE.svg)](https://github.com/tekinertekin/mantissa-cnn)
+[![Base](https://img.shields.io/badge/base-mantissa--nn-4B8BBE.svg)](https://github.com/tekinertekin/mantissa-nn)
 [![Engine](https://img.shields.io/badge/engine-mantissa-00599C.svg)](https://github.com/tekinertekin/mantissa)
 
 **The multilayer perceptron, with a C engine.**
 
 An MLP classifier for tabular data (`fit` / `predict` / `predict_proba` /
 `score`) built on top of
-[mantissa-cnn](https://github.com/tekinertekin/mantissa-cnn): its `Dense`
+[mantissa-nn](https://github.com/tekinertekin/mantissa-nn): its `Dense`
 layer, its [mantissa](https://github.com/tekinertekin/mantissa) C-engine and
 pure-numpy backends, and its fused softmax-cross-entropy loss are all
 reused, not reimplemented. This package adds what tabular classification
@@ -28,9 +28,9 @@ half-century-old argument.
 
 Deliberately minimal, like the rest of the family: float32 features,
 integer class ids, softmax cross-entropy (binary is the 2-class case),
-plain SGD. No autograd graph, no optimizer zoo, no early stopping. Layers
-allocate their scratch once per batch shape and reuse it — steady-state
-training does no per-batch allocation.
+SGD with optional momentum. No autograd graph, no optimizer zoo, no early
+stopping. Scratch memory is allocated once and reused; steady-state training
+does no per-batch allocation.
 
 ## The mantissa family
 
@@ -54,20 +54,15 @@ on — ⭐ marks where you are, and every other name links to its repo.
 pip install mantissa-mlp
 ```
 
-This pulls in `mantissa-cnn >= 0.1.0` (which pulls the engine
-`mantissa-core >= 0.2.1`).
-
-From checkouts (works today, no PyPI needed): clone this repo, `cnn`, and
-[mantissa](https://github.com/tekinertekin/mantissa) side by side, build the
-engine (`make dist` there), then here:
+From checkouts: clone [mantissa](https://github.com/tekinertekin/mantissa),
+[mantissa-nn](https://github.com/tekinertekin/mantissa-nn) and this repo side
+by side, then
 
 ```sh
-pip install -e ../cnn && pip install -e ".[dev]"
+pip install ./mantissa ./mantissa-nn && pip install -e "./mantissa-mlp[dev]"
 ```
 
-mantissa-cnn finds the sibling engine checkout automatically; this package
-finds mantissa-cnn's `data/` (for `mnist_flat`) and a sibling
-mantissa-perceptron checkout's banknote file automatically.
+Datasets are read from `./data`, or from the directory in `MANTISSA_MLP_DATA`.
 
 ## Quickstart
 
@@ -214,7 +209,8 @@ official ATLAS simulation, the detector response and all:
   outside every physical range. This package's documented handling lives in
   `tasks.standardize(missing=-999.0)`: sentinels are excluded from the
   train statistics, then imputed as 0.0 — the post-standardization mean,
-  exactly neutral to a Dense layer's weighted sum.
+  exactly neutral to a Dense layer's weighted sum. `missing=float("nan")` works
+  the same way for data that marks gaps with nan.
 - **AMS, not accuracy.** Unweighted, the simulation is ~⅓ signal; reality
   is not — each event carries a **weight** renormalizing simulation to
   real detector rates, where the signal is vanishingly rare. The challenge
@@ -296,7 +292,7 @@ python -m mantissa_mlp.datasets list
 |------|------------|---|---------|------|--------|
 | higgsml | 250k / 550k | 30 | 2 | Higgs → ττ signal vs background (simulated ATLAS, physics weights for AMS) | CERN Open Data [328](http://opendata.cern.ch/record/328), CC0, DOI [10.7483/OPENDATA.ATLAS.ZBP2.M5T8](https://doi.org/10.7483/OPENDATA.ATLAS.ZBP2.M5T8) |
 | dimuon | 75/25 of ~27k | 16 | 3 | J/ψ vs Υ vs Z from muon kinematics (mass-window labels, real CMS events) | CERN Open Data [545](http://opendata.cern.ch/record/545), CC0 (McCauley, 2017) |
-| mnist_flat | 60k / 10k | 784 | 10 | digits, flattened to rows — the family's mnist via mantissa-cnn, one download shared | LeCun, Bottou, Bengio & Haffner (1998) |
+| mnist_flat | 60k / 10k | 784 | 10 | digits, flattened to rows | LeCun, Bottou, Bengio & Haffner (1998) |
 | covertype | 75/25 of 581k | 54 | 7 | forest cover type from cartographic features | UCI covtype (Blackard & Dean, 1999) |
 | wine_quality | 75/25 of 6.5k | 11 | 3 | red+white vinho verde; expert score binned ≤5 / 6 / ≥7 (documented, not canonical) | UCI (Cortez, Cerdeira, Almeida, Matos & Reis, 2009) |
 | banknote | 75/25 of 1372 | 4 | 2 | genuine vs forged — the perceptron repo's protocol dataset, kept as the family-continuity sanity row | UCI 00267 |
@@ -469,7 +465,7 @@ pays. *Measure, don't assume.*
 ## License
 
 MIT — © Tekin Ertekin. Base package:
-[mantissa-cnn](https://github.com/tekinertekin/mantissa-cnn); engine:
+[mantissa-nn](https://github.com/tekinertekin/mantissa-nn); engine:
 [mantissa](https://github.com/tekinertekin/mantissa) — same author, MIT.
 The CERN figures and datasets carry their own licenses, credited above:
 the two Open Data records are CC0, the three photographs CC BY-SA 3.0,
