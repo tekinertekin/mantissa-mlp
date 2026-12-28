@@ -309,10 +309,8 @@ mnist_flat keeps the official files; the rest take the family protocol
 
 ## Results
 
-<!-- BEGIN:BENCH (bench/protocol.py is frozen; the measured tables land here
-when the harness phase runs — do not edit outside these markers) -->
-Protocol, fixed in `bench/protocol.py` **before** any benchmark code exists
-(the family rule: numbers cannot be tuned after the fact): the **same
+<!-- BEGIN:BENCH (bench/speed.py output; do not edit outside these markers) -->
+Protocol (`bench/protocol.py`): the **same
 architecture re-expressed in each framework** — `torch.nn.Sequential`
 eager, `tf.keras.Sequential`, scikit-learn `MLPClassifier`, our `MLP` —
 with identical hyperparameters everywhere: plain SGD, lr 0.01, batch 32,
@@ -326,7 +324,7 @@ big sets (higgsml, covertype), 2000 / 1000 for dimuon, mnist_flat and
 wine_quality, 1000 / 300 for banknote (the whole set is 1372 rows).
 Features standardized on train statistics only (`missing=-999.0` for
 higgsml). Metrics per (dataset, contender): fit wall-time (median of 5
-interleaved repeats), test accuracy, **AMS with renormalized weights for
+repeats, contenders in random order), test accuracy, **AMS with renormalized weights for
 higgsml** — the physics column, reported alongside accuracy because they
 deliberately disagree — and peak RSS in a fresh subprocess, import cost
 included.
@@ -339,29 +337,29 @@ physics column is **AMS** — the challenge's own Approximate Median
 Significance — at a fixed **top-15%-by-P(signal)** selection (the operating
 region the challenge's entries cluster in), applied identically to every
 contender with the renormalized event weights. Accuracy and AMS disagree on
-purpose: unweighted the sample is ~34% signal, but the weights renormalize
+purpose: the subset is half signal by construction, but the weights renormalize
 to the detector's rare-signal rates, so a high-accuracy classifier can still
 be a mediocre *selector* — which is exactly why the challenge scored AMS.
 
-| contender | params | fit (s) | test acc | AMS (top-15%) | peak RSS (MB) |
-|-----------|-------:|--------:|---------:|--------------:|--------------:|
-| **ours (mantissa)** | 89,802 | 0.219 | 0.773 | **2.61** | **31** |
-| vanilla numpy | 89,802 | **0.109** | 0.773 | 2.61 | 32 |
-| torch | 89,802 | 0.131 | 0.772 | 2.59 | 243 |
-| tensorflow | 89,802 | 0.320 | 0.772 | 2.13 | 490 |
-| scikit-learn | 89,701 | 0.181 | 0.747 | 1.74 | 97 |
+| contender | params | fit (s) | predict (ms) | test acc | AMS (top-15%) | peak RSS (MB) |
+|-----------|-------:|--------:|--------:|---------:|--------------:|--------------:|
+| **ours (mantissa)** | 89,802 | 0.156 | 1.89 | 0.773 | 2.65 | 35 |
+| vanilla numpy | 89,802 | 0.113 | 0.97 | 0.773 | 2.61 | 35 |
+| torch | 89,802 | 0.136 | 0.83 | 0.772 | 2.59 | 236 |
+| tensorflow | 89,802 | 0.277 | 33.56 | 0.772 | 2.13 | 487 |
+| scikit-learn | 89,701 | 0.180 | 1.00 | 0.747 | 1.74 | 102 |
 
-Every contender clears the select-everything baseline (AMS **1.08**);
-selecting nothing scores 0 by construction. ours and its numpy oracle are
-numerically identical (same math, two backends); torch is within noise; the
-gap to tensorflow and scikit-learn on AMS tracks their slightly lower
-accuracy and probability calibration feeding the same cut. This is a
-teaching-scale reproduction — a 4000-event subset, 5 epochs, no ensemble,
-momentum or dropout — not a leaderboard pipeline.
+Every contender clears the select-everything baseline (AMS 1.08); selecting
+nothing scores 0 by construction. Beyond that the column cannot rank anyone: ten
+seeds of our own model give 2.49 ± 0.29, from 2.06 to 2.92, at accuracies within
+0.6 points of each other. The cut keeps 300 events, and a few heavily weighted
+background events among them decide the score. This is a teaching-scale
+reproduction — a 4000-event subset, 5 epochs, no ensemble, momentum or dropout —
+not a leaderboard pipeline.
 
 ### All six datasets
 
-Median fit time over 5 interleaved repeats (**s**, lower is better) and test
+Median fit time (**s**) and batch-predict time (**ms**), lower is better, and test
 accuracy. sklearn shares an *identical* parameter count on the four
 multiclass sets; on the two binary sets (higgsml, banknote) its single
 logistic output unit is `last_hidden+1` short of the 2-logit softmax head —
@@ -369,54 +367,51 @@ a documented sigmoid-vs-softmax difference, asserted in `bench/contenders.py`.
 
 | dataset (train/test, classes) | metric | ours | vanilla numpy | torch | tensorflow | scikit-learn |
 |---|---|--:|--:|--:|--:|--:|
-| higgsml (4000/2000, 2) | fit s | 0.219 | **0.109** | 0.131 | 0.320 | 0.181 |
-|  | acc | **0.773** | **0.773** | 0.772 | 0.772 | 0.747 |
-| covertype (4000/2000, 7) | fit s | **0.039** | 0.053 | 0.088 | 0.223 | 0.073 |
-|  | acc | 0.620 | **0.621** | 0.610 | 0.600 | 0.618 |
-| dimuon (2000/1000, 3) | fit s | **0.017** | 0.025 | 0.044 | 0.159 | 0.036 |
-|  | acc | 0.810 | 0.810 | **0.849** | 0.819 | 0.758 |
-| mnist_flat (2000/1000, 10) | fit s | 0.053 | **0.034** | 0.056 | 0.188 | 0.050 |
-|  | acc | 0.814 | 0.814 | **0.826** | **0.826** | 0.822 |
-| wine_quality (2000/957, 3) | fit s | **0.017** | 0.025 | 0.043 | 0.157 | 0.034 |
-|  | acc | 0.558 | 0.558 | 0.549 | 0.553 | **0.559** |
-| banknote (916/300, 2) | fit s | **0.007** | 0.011 | 0.020 | 0.118 | 0.015 |
-|  | acc | 0.963 | 0.963 | **0.983** | 0.963 | 0.913 |
+| higgsml (4000/2000, 2) | fit s | 0.156 | 0.113 | 0.136 | 0.277 | 0.180 |
+|  | predict ms | 1.89 | 0.97 | 0.83 | 33.56 | 1.00 |
+|  | acc | 0.773 | 0.773 | 0.772 | 0.772 | 0.747 |
+| covertype (4000/2000, 7) | fit s | 0.040 | 0.056 | 0.090 | 0.185 | 0.073 |
+|  | predict ms | 0.39 | 0.28 | 0.26 | 29.41 | 0.40 |
+|  | acc | 0.620 | 0.621 | 0.610 | 0.600 | 0.618 |
+| dimuon (2000/1000, 3) | fit s | 0.017 | 0.027 | 0.046 | 0.119 | 0.035 |
+|  | predict ms | 0.15 | 0.14 | 0.17 | 21.97 | 0.25 |
+|  | acc | 0.810 | 0.810 | 0.849 | 0.819 | 0.758 |
+| mnist_flat (2000/1000, 10) | fit s | 0.035 | 0.035 | 0.057 | 0.148 | 0.050 |
+|  | predict ms | 0.65 | 0.32 | 0.29 | 23.38 | 0.44 |
+|  | acc | 0.814 | 0.814 | 0.826 | 0.826 | 0.822 |
+| wine_quality (2000/957, 3) | fit s | 0.018 | 0.026 | 0.046 | 0.119 | 0.034 |
+|  | predict ms | 0.16 | 0.14 | 0.18 | 21.81 | 0.26 |
+|  | acc | 0.558 | 0.558 | 0.549 | 0.553 | 0.559 |
+| banknote (916/300, 2) | fit s | 0.008 | 0.012 | 0.023 | 0.094 | 0.015 |
+|  | predict ms | 0.12 | 0.10 | 0.14 | 18.32 | 0.18 |
+|  | acc | 0.963 | 0.963 | 0.983 | 0.963 | 0.913 |
 
-Peak RSS is essentially flat per framework across datasets: **ours and the
-numpy backend ~30–40 MB**, scikit-learn ~93–104 MB, torch ~242–250 MB,
-tensorflow ~484–500 MB (import + one fit, fresh process). The raw per-pair
-numbers and every timing sample live in `bench/results/speed.json`.
+Peak RSS hardly changes with the dataset: ours and the numpy backend 32–42 MB,
+scikit-learn 95–105, torch 236–247, tensorflow 464–488 (import, one fit and one
+predict in a fresh process). Most of that is what the imports cost. The raw
+per-pair numbers and every timing sample live in `bench/results/speed.json`.
 
 ![Training time per dataset, log scale, five contenders](https://raw.githubusercontent.com/tekinertekin/mantissa-mlp/main/assets/fit_time.png)
 ![Test accuracy per dataset and higgsml AMS](https://raw.githubusercontent.com/tekinertekin/mantissa-mlp/main/assets/accuracy.png)
 ![Peak RSS per dataset, fresh process](https://raw.githubusercontent.com/tekinertekin/mantissa-mlp/main/assets/peak_rss.png)
 
-### What the numbers say (honestly)
+### What the numbers say
 
-- **Memory is the clean win.** ours carries the C engine's whole training
-  footprint in ~30 MB — an order of magnitude under scikit-learn, ~8× under
-  torch, ~16× under tensorflow. That gap is the point of a small dependency.
-- **Small dense shapes go to ours.** On the four `tabular_mlp` sets
-  (64→32 hidden) ours has the fastest fit — the C engine's Dense/SGD kernels
-  beat everyone once the per-op dispatch is amortized over enough tiny
-  batches.
-- **Big shapes go to fused BLAS.** On the two largest layers — higgsml's
-  300-wide stack and mnist_flat's 784-wide input — ours loses to *its own*
-  numpy backend (0.219 vs 0.109 s; 0.053 vs 0.034 s). At those widths
-  numpy's fused Accelerate `gemm` is already near-optimal, and the mantissa
-  Session's per-primitive Python/ctypes dispatch is pure overhead on top of
-  a comparable kernel. An honest loss, and a clear place to optimize.
-- **torch tracks ours closely; tensorflow's eager `keras.fit` carries the
-  most per-step Python overhead** (and its `predict()` is 17–33 ms of graph
-  plumbing versus sub-millisecond for everyone else — a batch-inference tax,
-  not a training one).
-- **scikit-learn earns its place.** Its Cython SGD is genuinely quick —
-  competitive with ours on the small sets — which is why it is a full
-  contender here. It trails only on the binary sets (its single logistic
-  head and its own initializer, at a 5-epoch budget) and on AMS.
-- **Accuracy is a near-tie across the softmax family** (ours ≡ numpy
-  exactly); differences are a point or two of subset/init noise, not a
-  framework verdict.
+- **Small networks train fastest with ours**: on covertype, dimuon,
+  wine_quality and banknote (64→32 hidden) 1.4–1.6× faster than the numpy
+  backend and about twice as fast as scikit-learn.
+- **Large ones do not.** On higgsml's 300-wide stack our own numpy backend is
+  1.4× faster than the engine and torch 1.15×; on mnist_flat the two backends
+  tie. At those widths the time is one large matrix product, and numpy hands it
+  to Apple's Accelerate, which runs on matrix hardware that is not open to other
+  libraries' own kernels.
+- **Predict: numpy and torch are ahead** on the wide models by about 2×, and
+  level on the small ones. tensorflow's `predict()` takes 18–34 ms whatever the
+  model, the fixed cost of setting up its input pipeline.
+- **Accuracy says nothing about the frameworks.** With 300 to 2000 test samples
+  a point or two is chance, and torch, tensorflow and scikit-learn start from
+  other random weights and see the samples in another order. Ours and numpy
+  train the same model.
 
 ### Fairness caveats
 
@@ -425,9 +420,9 @@ contender where the API allows; He-normal / Glorot-uniform init matched
 across ours, torch and tensorflow. **scikit-learn** draws its own init (no
 hook to match) and, on binary problems, uses one logistic output unit rather
 than a 2-logit softmax — both recorded, not papered over. keras is built and
-compiled *outside* the timed region, and every contender gets one untimed
-warm-up fit, so one-time graph tracing / kernel-dispatch caching is excluded
-the same way imports are. CPU only; thread knobs left at each framework's
+compiled *outside* the timed region, and so is the tracing of its train function:
+every Keras model runs one short epoch and is reset before the clock starts (up
+to v0.1.2 that tracing, about 60 ms per fit, was counted). CPU only; thread knobs left at each framework's
 default and **recorded, not equalized** (mantissa 10, torch 4, tensorflow
 runtime-chosen). Two subset budgets were clamped because the frozen protocol
 asked for more than a minority class holds: **banknote** 1000/300 → 916/300
@@ -439,10 +434,8 @@ transient shared by all.
 
 ### Environment
 
-Apple M4 · Python 3.9.6 · numpy 2.0.2 · mantissa ≥0.2.1 · torch 2.8.0 ·
-tensorflow 2.20.0 / keras 3.10.0 · scikit-learn 1.6.1 · 2026-07-16. Total
-timed region: 47 s (medians over 5 interleaved repeats × 5 contenders × 6
-datasets, plus 30 fresh-process RSS measurements).
+Apple M4 · Python 3.9.6 · numpy 2.0.2 · mantissa 0.2.12 · torch 2.8.0 ·
+tensorflow 2.20.0 / keras 3.10.0 · scikit-learn 1.6.1 · 2026-12-28.
 
 ### Reproduce
 
@@ -457,7 +450,7 @@ python -m bench.plots                           # regenerate assets/*.png
 ### Methodology
 
 Identical architectures, subsets, epochs, batch size, learning rate and
-seeds for every contender; timings are medians over interleaved repeats on
+seeds for every contender; timings are medians over repeats in random order on
 one machine, library versions recorded in the results JSON. Peak RSS is
 measured per contender in a fresh subprocess because that is what a user
 pays. *Measure, don't assume.*
