@@ -4,7 +4,7 @@ message if the JSON is missing.
 
 Figures (matplotlib, no seaborn, one chart per file):
   assets/fit_time.png   median fit seconds per dataset, grouped bars per
-                        contender, log scale
+                        contender
   assets/accuracy.png   test accuracy per dataset per contender (top panel)
                         + higgsml AMS at the top-15% operating point with the
                         select-everything baseline drawn in (bottom panel) —
@@ -97,7 +97,7 @@ def _contender_order(per_ds):
     return [c for c in ORDER if c in seen] + sorted(seen - set(ORDER))
 
 
-def _grouped_bars(ax, contenders, datasets, values, log=False, fmt="{:.2f}"):
+def _grouped_bars(ax, contenders, datasets, values, fmt="{:.2f}"):
     """values[contender][dataset] -> float. One group per dataset."""
     n_series = len(contenders)
     x = np.arange(len(datasets))
@@ -121,11 +121,8 @@ def _grouped_bars(ax, contenders, datasets, values, log=False, fmt="{:.2f}"):
     ax.set_xticklabels(datasets)
     ax.set_axisbelow(True)
     ax.grid(axis="x", visible=False)
-    if log:
-        ax.set_yscale("log")
-        ax.set_ylim(min(all_h) / 3.0, max(all_h) * 16.0)
-    else:
-        ax.margins(y=0.18)
+    # headroom for the rotated value labels + legend row above tall bars
+    ax.set_ylim(0, max(all_h) * 1.25)
 
 
 def plot_fit_time(speed):
@@ -138,8 +135,8 @@ def plot_fit_time(speed):
     e = speed["protocol"]["epochs"]
 
     fig, ax = plt.subplots(figsize=(11.0, 4.6), dpi=150)
-    _grouped_bars(ax, contenders, datasets, values, log=True, fmt="{:.3f}")
-    ax.set_ylabel("median fit time — s (log scale)")
+    _grouped_bars(ax, contenders, datasets, values, fmt="{:.3f}")
+    ax.set_ylabel("median fit time — s")
     ax.set_title(f"Training time per dataset — median of {r} "
                  f"fits in random order, {e} epochs", color=INK, fontsize=13,
                  fontweight="bold", pad=32, loc="left")
@@ -167,7 +164,7 @@ def plot_accuracy(speed):
         2, 1, figsize=(11.0, 6.6), dpi=150,
         gridspec_kw={"height_ratios": [2.4, 1.0]})
 
-    _grouped_bars(ax, contenders, datasets, values, log=False, fmt="{:.3f}")
+    _grouped_bars(ax, contenders, datasets, values, fmt="{:.3f}")
     ax.set_ylabel("test accuracy")
     ax.set_ylim(0, 1.30)
     ax.set_yticks(np.arange(0, 1.01, 0.2))
@@ -218,7 +215,7 @@ def plot_peak_rss(speed):
               for c in contenders}
 
     fig, ax = plt.subplots(figsize=(11.0, 4.6), dpi=150)
-    _grouped_bars(ax, contenders, datasets, values, log=False, fmt="{:.0f}")
+    _grouped_bars(ax, contenders, datasets, values, fmt="{:.0f}")
     ax.set_ylabel("peak RSS — MB")
     ax.set_title("Peak memory — import + one fit, fresh process each",
                  color=INK, fontsize=13, fontweight="bold", pad=32, loc="left")

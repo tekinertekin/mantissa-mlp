@@ -396,7 +396,7 @@ scikit-learn 94–105, torch 227–250, tensorflow 485–502 (import, one fit an
 predict in a fresh process). Most of that is what the imports cost. The raw
 per-pair numbers and every timing sample live in `bench/results/speed.json`.
 
-![Training time per dataset, log scale, five contenders](https://raw.githubusercontent.com/tekinertekin/mantissa-mlp/main/assets/fit_time.png)
+![Training time per dataset, five contenders](https://raw.githubusercontent.com/tekinertekin/mantissa-mlp/main/assets/fit_time.png)
 ![Test accuracy per dataset and higgsml AMS](https://raw.githubusercontent.com/tekinertekin/mantissa-mlp/main/assets/accuracy.png)
 ![Peak RSS per dataset, fresh process](https://raw.githubusercontent.com/tekinertekin/mantissa-mlp/main/assets/peak_rss.png)
 
