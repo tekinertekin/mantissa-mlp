@@ -212,3 +212,9 @@ def test_backend_parity_of_a_wide_model():
             for k in ("mantissa", "numpy"))
     assert np.allclose(a.history_["loss"], b.history_["loss"], rtol=1e-4)
     assert np.allclose(a.predict_proba(X), b.predict_proba(X), atol=1e-4)
+
+
+def test_divergence_is_an_error():
+    X, y = blobs()
+    with np.errstate(all="ignore"), pytest.raises(ValueError, match="diverged: lr=1e"):
+        MLP((16, 16), seed=0).fit(X, y, epochs=3, lr=1e20)
