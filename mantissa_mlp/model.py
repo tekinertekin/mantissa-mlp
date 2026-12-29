@@ -36,7 +36,8 @@ from mantissa_nn import _numpy_backend
 from mantissa_nn._engine import engine
 from mantissa_nn.batches import (as_samples, check_diverged, check_finite, gather,
                                  infer)
-from mantissa_nn.layers import Dense, forget_momentum, share_scratch
+from mantissa_nn.layers import Dense, share_scratch
+from mantissa_nn.optim import make_optimizer
 
 __all__ = ["MLP"]
 
@@ -142,10 +143,13 @@ class MLP:
     # -- training -------------------------------------------------------------
 
     def fit(self, X, y, epochs: int = 10, batch_size: int = 32,
-            lr: float = 0.01, verbose: bool = False, momentum: float = 0.0):
+            lr: float = 0.01, verbose: bool = False, momentum: float = 0.0,
+            optimizer: str = "sgd"):
         """Train with softmax cross-entropy on integer class ids (binary is
-        the 2-class case) and SGD, optionally with momentum (it starts from
-        rest in every fit)."""
+        the 2-class case).
+
+        optimizer: "sgd", optionally with momentum, or "adam", which wants a
+        smaller lr: 0.001 to 0.003. Either starts from rest in every fit."""
         X = self._check_X(X)
         y = np.ascontiguousarray(y, dtype=np.int32).ravel()
         n = len(X)
@@ -178,7 +182,7 @@ class MLP:
         dlog = np.empty((bs, classes), dtype=np.float32)
         Xt, yt, dlogt = Xb[:tail], yb[:tail], dlog[:tail]
 
-        forget_momentum(self.layers)
+        opt = make_optimizer(optimizer, self.layers, lr, momentum)
         for epoch in range(int(epochs)):
             order = self._rng.permutation(n)
             loss_sum = 0.0
@@ -201,8 +205,7 @@ class MLP:
                 grad = bd
                 for i in range(len(self.layers) - 1, -1, -1):
                     grad = self.layers[i].backward(grad, backend, need_dx=i > 0)
-                for layer in self.layers:      # after ALL grads: dX of layer i
-                    layer.step(backend, lr, momentum)    # needs its old params
+                opt.step(backend)      # after all gradients: dX needs the old weights
 
             check_diverged(loss_sum, self.layers, lr)
             self.history_["loss"].append(loss_sum / n)
@@ -211,7 +214,7 @@ class MLP:
                 print(f"epoch {epoch + 1}/{epochs}  "
                       f"loss {self.history_['loss'][-1]:.4f}  "
                       f"acc {self.history_['acc'][-1]:.4f}")
-        forget_momentum(self.layers)
+        opt.close()
         return self
 
     # -- inference --------------------------------------------------------------

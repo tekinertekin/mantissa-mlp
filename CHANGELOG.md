@@ -13,7 +13,8 @@ deliberately not done.
 - `standardize` centers in float64. A column of timestamps used to come out as
   zeros. `missing=nan` works; any other nan raises, as it does in `fit` and
   `predict`.
-- `fit(..., momentum=0.9)`, off by default.
+- `fit(..., momentum=0.9)` and `fit(..., optimizer="adam")`; plain SGD stays the
+  default. Training that diverges stops with an error.
 - Benchmark: TensorFlow is timed without compiling its graph (about 60 ms per
   fit in our favor until now), contenders run in random order, the memory
   figure includes a prediction.
