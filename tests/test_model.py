@@ -214,6 +214,16 @@ def test_backend_parity_of_a_wide_model():
     assert np.allclose(a.predict_proba(X), b.predict_proba(X), atol=1e-4)
 
 
+def test_the_ramp_ends_with_the_last_step(monkeypatch):
+    """Too short a plan raises, too long a one stops above zero. The batches here do
+    not come out even."""
+    seen = []
+    monkeypatch.setattr("mantissa_nn.optim.ramp", lambda t, n: seen.append((t, n)) or 1.0)
+    X, y = blobs()                              # 90 rows
+    MLP((4,), backend="numpy").fit(X, y, epochs=2, batch_size=48, lr=0.01, ramp=True)
+    assert seen == [(t, 4) for t in range(1, 4 + 1)]
+
+
 def test_divergence_is_an_error():
     X, y = blobs()
     with np.errstate(all="ignore"), pytest.raises(ValueError, match="diverged: lr=1e"):

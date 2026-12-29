@@ -144,12 +144,16 @@ class MLP:
 
     def fit(self, X, y, epochs: int = 10, batch_size: int = 32,
             lr: float = 0.01, verbose: bool = False, momentum: float = 0.0,
-            optimizer: str = "sgd"):
+            optimizer: str = "sgd", ramp: bool = False):
         """Train with softmax cross-entropy on integer class ids (binary is
         the 2-class case).
 
         optimizer: "sgd", optionally with momentum, or "adam", which wants a
-        smaller lr: 0.001 to 0.003. Either starts from rest in every fit."""
+        smaller lr: 0.001 to 0.003. Either starts from rest in every fit.
+
+        ramp: raise lr over the first 5% of the steps and lower it to 0 over the
+        second half. It stands two to four times the best fixed lr and usually
+        ends up more accurate."""
         X = self._check_X(X)
         y = np.ascontiguousarray(y, dtype=np.int32).ravel()
         n = len(X)
@@ -182,7 +186,8 @@ class MLP:
         dlog = np.empty((bs, classes), dtype=np.float32)
         Xt, yt, dlogt = Xb[:tail], yb[:tail], dlog[:tail]
 
-        opt = make_optimizer(optimizer, self.layers, lr, momentum)
+        steps = int(epochs) * -(-n // bs) if ramp else None
+        opt = make_optimizer(optimizer, self.layers, lr, momentum, steps)
         for epoch in range(int(epochs)):
             order = self._rng.permutation(n)
             loss_sum = 0.0

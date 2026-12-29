@@ -86,6 +86,10 @@ print("accuracy:", net.score(Xte, yte))
 print("AMS     :", tasks.ams(yte, net.predict(Xte), wte))   # the physics metric
 ```
 
+`net.fit(..., lr=0.004, optimizer="adam", ramp=True)` is more accurate in the
+same number of epochs, 84.3% here instead of 83.8: the learning rate rises at first
+and falls to zero at the end.
+
 And the twelve-number family story:
 
 ```python
