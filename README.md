@@ -400,8 +400,8 @@ per-pair numbers and every timing sample live in `bench/results/speed.json`.
 
 - **Training: ours is fastest on all six**, 1.5–2.1× ahead of the numpy backend,
   2.3–3.3× of torch and 2.0–3.2× of scikit-learn. On an M4 the larger layers run on
-  the matrix unit; until 28 December they did not, and numpy, which reaches that unit
-  through Apple's Accelerate, was ahead on higgsml. On other machines the NEON and
+  the matrix unit. Before mantissa-core 0.2.12 they did not, and numpy, which reaches
+  that unit through Apple's Accelerate, was ahead on higgsml. On other machines the NEON and
   AVX2 kernels do the work and the margins will differ.
 - **Predict: ours leads on five of six**, by 1.4× over numpy and 1.1–1.6× over torch;
   on mnist_flat torch is 6% ahead. tensorflow's `predict()` takes 17–33 ms whatever
