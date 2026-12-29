@@ -28,8 +28,9 @@ half-century-old argument.
 
 Deliberately minimal, like the rest of the family: float32 features,
 integer class ids, softmax cross-entropy (binary is the 2-class case),
-SGD with optional momentum or Adam. No autograd graph, no early stopping. Scratch memory is allocated once and reused; steady-state training
-does no per-batch allocation.
+SGD with optional momentum or Adam. No autograd graph, no early stopping. Scratch
+memory is allocated once and reused; steady-state training does no per-batch
+allocation.
 
 ## The mantissa family
 
