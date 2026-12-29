@@ -6,7 +6,7 @@ deliberately not done.
 
 ---
 
-## v0.2.0 — unreleased
+## v0.2.0 (December 29, 2026)
 
 - Layers share their scratch memory and `predict` works in blocks: `higgs_mlp`
   on 50000 rows adds 8 MiB instead of 16. Same bits out, same speed.
