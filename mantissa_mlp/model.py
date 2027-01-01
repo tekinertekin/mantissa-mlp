@@ -38,6 +38,7 @@ from mantissa_nn.batches import (as_samples, check_diverged, check_finite, gathe
                                  infer)
 from mantissa_nn.layers import Dense, share_scratch
 from mantissa_nn.optim import make_optimizer
+from mantissa_nn.replay import Passes
 
 __all__ = ["MLP"]
 
@@ -188,6 +189,7 @@ class MLP:
 
         steps = int(epochs) * -(-n // bs) if ramp else None
         opt = make_optimizer(optimizer, self.layers, lr, momentum, steps)
+        passes = Passes(self.layers, backend)
         for epoch in range(int(epochs)):
             order = self._rng.permutation(n)
             loss_sum = 0.0
@@ -199,17 +201,12 @@ class MLP:
                 gather(X, idx, bx)
                 gather(y, idx, by)
 
-                out = bx
-                for layer in self.layers:
-                    out = layer.forward(out, backend)
-
+                out = passes.forward(bx)
                 loss = backend.softmax_xent(out, by, bd, nb, classes)
                 loss_sum += loss * nb
                 correct += int(np.count_nonzero(out.argmax(axis=1) == by))
 
-                grad = bd
-                for i in range(len(self.layers) - 1, -1, -1):
-                    grad = self.layers[i].backward(grad, backend, need_dx=i > 0)
+                passes.backward(bd)
                 opt.step(backend)      # after all gradients: dX needs the old weights
 
             check_diverged(loss_sum, self.layers, lr)
