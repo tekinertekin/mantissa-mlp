@@ -349,11 +349,11 @@ be a mediocre *selector* — which is exactly why the challenge scored AMS.
 
 | contender | params | fit (s) | predict (ms) | test acc | AMS (top-15%) | peak RSS (MB) |
 |-----------|-------:|--------:|--------:|---------:|--------------:|--------------:|
-| **ours (mantissa)** | 89,802 | 0.045 | 0.61 | 0.773 | 2.61 | 38 |
-| vanilla numpy | 89,802 | 0.112 | 0.94 | 0.773 | 2.61 | 36 |
-| torch | 89,802 | 0.129 | 0.74 | 0.772 | 2.59 | 249 |
-| tensorflow | 89,802 | 0.275 | 32.36 | 0.772 | 2.13 | 491 |
-| scikit-learn | 89,701 | 0.180 | 0.96 | 0.747 | 1.74 | 102 |
+| **ours (mantissa)** | 89,802 | 0.036 | 0.62 | 0.773 | 2.61 | 39 |
+| vanilla numpy | 89,802 | 0.116 | 0.93 | 0.773 | 2.61 | 36 |
+| torch | 89,802 | 0.133 | 0.72 | 0.772 | 2.59 | 250 |
+| tensorflow | 89,802 | 0.264 | 32.04 | 0.772 | 2.13 | 489 |
+| scikit-learn | 89,701 | 0.187 | 0.94 | 0.747 | 1.74 | 102 |
 
 Every contender clears the select-everything baseline (AMS 1.08); selecting
 nothing scores 0 by construction. Beyond that the column cannot rank anyone: ten
@@ -373,27 +373,27 @@ a documented sigmoid-vs-softmax difference, asserted in `bench/contenders.py`.
 
 | dataset (train/test, classes) | metric | ours | vanilla numpy | torch | tensorflow | scikit-learn |
 |---|---|--:|--:|--:|--:|--:|
-| higgsml (4000/2000, 2) | fit s | 0.045 | 0.112 | 0.129 | 0.275 | 0.180 |
-|  | predict ms | 0.61 | 0.94 | 0.74 | 32.36 | 0.96 |
+| higgsml (4000/2000, 2) | fit s | 0.036 | 0.116 | 0.133 | 0.264 | 0.187 |
+|  | predict ms | 0.62 | 0.93 | 0.72 | 32.04 | 0.94 |
 |  | acc | 0.773 | 0.773 | 0.772 | 0.772 | 0.747 |
-| covertype (4000/2000, 7) | fit s | 0.021 | 0.055 | 0.088 | 0.182 | 0.071 |
-|  | predict ms | 0.19 | 0.27 | 0.24 | 27.89 | 0.37 |
+| covertype (4000/2000, 7) | fit s | 0.014 | 0.056 | 0.088 | 0.176 | 0.072 |
+|  | predict ms | 0.18 | 0.27 | 0.22 | 27.08 | 0.37 |
 |  | acc | 0.620 | 0.621 | 0.610 | 0.600 | 0.618 |
-| dimuon (2000/1000, 3) | fit s | 0.010 | 0.027 | 0.045 | 0.120 | 0.035 |
-|  | predict ms | 0.10 | 0.14 | 0.17 | 21.45 | 0.24 |
+| dimuon (2000/1000, 3) | fit s | 0.007 | 0.028 | 0.044 | 0.111 | 0.036 |
+|  | predict ms | 0.09 | 0.14 | 0.15 | 20.43 | 0.23 |
 |  | acc | 0.810 | 0.810 | 0.849 | 0.819 | 0.758 |
-| mnist_flat (2000/1000, 10) | fit s | 0.016 | 0.034 | 0.056 | 0.145 | 0.049 |
-|  | predict ms | 0.29 | 0.30 | 0.27 | 22.44 | 0.42 |
+| mnist_flat (2000/1000, 10) | fit s | 0.012 | 0.036 | 0.057 | 0.142 | 0.050 |
+|  | predict ms | 0.29 | 0.30 | 0.26 | 21.94 | 0.42 |
 |  | acc | 0.814 | 0.814 | 0.826 | 0.826 | 0.822 |
-| wine_quality (2000/957, 3) | fit s | 0.011 | 0.026 | 0.044 | 0.116 | 0.034 |
-|  | predict ms | 0.09 | 0.13 | 0.14 | 20.79 | 0.22 |
+| wine_quality (2000/957, 3) | fit s | 0.008 | 0.027 | 0.044 | 0.112 | 0.035 |
+|  | predict ms | 0.09 | 0.13 | 0.14 | 20.04 | 0.22 |
 |  | acc | 0.558 | 0.558 | 0.549 | 0.553 | 0.559 |
-| banknote (916/300, 2) | fit s | 0.005 | 0.011 | 0.020 | 0.078 | 0.015 |
-|  | predict ms | 0.06 | 0.09 | 0.09 | 16.42 | 0.14 |
+| banknote (916/300, 2) | fit s | 0.003 | 0.011 | 0.021 | 0.078 | 0.015 |
+|  | predict ms | 0.07 | 0.09 | 0.11 | 17.00 | 0.16 |
 |  | acc | 0.963 | 0.963 | 0.983 | 0.963 | 0.913 |
 
-Peak RSS hardly changes with the dataset: ours and the numpy backend 31–44 MB,
-scikit-learn 94–105, torch 227–250, tensorflow 485–502 (import, one fit and one
+Peak RSS hardly changes with the dataset: ours and the numpy backend 32–45 MB,
+scikit-learn 95–105, torch 242–251, tensorflow 484–502 (import, one fit and one
 predict in a fresh process). Most of that is what the imports cost. The raw
 per-pair numbers and every timing sample live in `bench/results/speed.json`.
 
@@ -403,13 +403,15 @@ per-pair numbers and every timing sample live in `bench/results/speed.json`.
 
 ### What the numbers say
 
-- **Training: ours is fastest on all six**, 2.1–2.7× ahead of the numpy backend,
-  2.9–4.5× of torch and 2.9–4.0× of scikit-learn. On an M4 the larger layers run on
+- **Training: ours is fastest on all six**, 2.9–4.1× ahead of the numpy backend,
+  3.7–6.4× of torch and 4.0–5.2× of scikit-learn. Version 0.3.0 repeats the C calls
+  of a step without the Python between them, and our fit times are 19–34% below those
+  of 0.2.x. On an M4 the larger layers run on
   the matrix unit. Before mantissa-core 0.2.12 they did not, and numpy, which reaches
   that unit through Apple's Accelerate, was ahead on higgsml. On other machines the NEON and
   AVX2 kernels do the work and the margins will differ.
-- **Predict: ours leads on five of six**, by 1.4–1.5× over numpy and 1.2–1.6× over torch;
-  on mnist_flat torch is 8% ahead. tensorflow's `predict()` takes 16–32 ms whatever
+- **Predict: ours leads on five of six**, by 1.3–1.6× over numpy and 1.2–1.6× over torch;
+  on mnist_flat torch is 9% ahead. tensorflow's `predict()` takes 17–32 ms whatever
   the model, the fixed cost of setting up its input pipeline.
 - **Accuracy says nothing about the frameworks.** With 300 to 2000 test samples
   a point or two is chance, and torch, tensorflow and scikit-learn start from
@@ -437,8 +439,8 @@ transient shared by all.
 
 ### Environment
 
-Apple M4 · Python 3.9.6 · numpy 2.0.2 · mantissa 0.2.12 · torch 2.8.0 ·
-tensorflow 2.20.0 / keras 3.10.0 · scikit-learn 1.6.1 · 2026-12-29.
+Apple M4 · Python 3.9.6 · numpy 2.0.2 · mantissa 0.3.0 · torch 2.8.0 ·
+tensorflow 2.20.0 / keras 3.10.0 · scikit-learn 1.6.1 · 2027-01-01.
 
 ### Reproduce
 
