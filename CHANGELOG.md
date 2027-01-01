@@ -6,6 +6,13 @@ deliberately not done.
 
 ---
 
+## v0.3.0 (January 1, 2027)
+
+- Training repeats the C calls of its first batch without the Python in between. On an M4
+  covertype takes 0.64 of the time, flat MNIST 0.73 and higgsml 0.79. Same weights, 0.3
+  MiB more at most.
+- Needs mantissa-core 0.3.0 and mantissa-nn 0.3.0.
+
 ## v0.2.0 (December 29, 2026)
 
 - Layers share their scratch memory and `predict` works in blocks: `higgs_mlp`
