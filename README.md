@@ -349,8 +349,8 @@ be a mediocre *selector* — which is exactly why the challenge scored AMS.
 
 | contender | params | fit (s) | predict (ms) | test acc | AMS (top-15%) | peak RSS (MB) |
 |-----------|-------:|--------:|--------:|---------:|--------------:|--------------:|
-| **ours (mantissa)** | 89,802 | 0.036 | 0.62 | 0.773 | 2.61 | 39 |
-| vanilla numpy | 89,802 | 0.116 | 0.93 | 0.773 | 2.61 | 36 |
+| **ours (mantissa)** | 89,802 | 0.036 | 0.62 | 0.773 | 2.61 | 34 |
+| vanilla numpy | 89,802 | 0.116 | 0.93 | 0.773 | 2.61 | 34 |
 | torch | 89,802 | 0.133 | 0.72 | 0.772 | 2.59 | 250 |
 | tensorflow | 89,802 | 0.264 | 32.04 | 0.772 | 2.13 | 489 |
 | scikit-learn | 89,701 | 0.187 | 0.94 | 0.747 | 1.74 | 102 |
@@ -392,8 +392,8 @@ a documented sigmoid-vs-softmax difference, asserted in `bench/contenders.py`.
 |  | predict ms | 0.07 | 0.09 | 0.11 | 17.00 | 0.16 |
 |  | acc | 0.963 | 0.963 | 0.983 | 0.963 | 0.913 |
 
-Peak RSS hardly changes with the dataset: ours and the numpy backend 32–45 MB,
-scikit-learn 95–105, torch 242–251, tensorflow 484–502 (import, one fit and one
+Peak RSS hardly changes with the dataset: ours and the numpy backend 31–41 MB,
+scikit-learn 94–104, torch 241–250, tensorflow 485–502 (import, one fit and one
 predict in a fresh process). Most of that is what the imports cost. The raw
 per-pair numbers and every timing sample live in `bench/results/speed.json`.
 
